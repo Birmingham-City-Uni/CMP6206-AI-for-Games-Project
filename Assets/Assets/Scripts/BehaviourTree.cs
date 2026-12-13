@@ -1,4 +1,5 @@
 using UnityEngine;
+using System;
 
 //States
 public enum NodeState { Running, Success, Failure }
@@ -62,5 +63,47 @@ public class Selector : BTNode
 
         //failure, rerun
         return NodeState.Failure;
+    }
+}
+
+//Condition
+public class Condition : BTNode
+{
+    //yes/no question
+    Func<bool> check;
+
+    public Condition(Func<bool> check)
+    {
+        this.check = check;
+    }
+
+    public override NodeState Tick()
+    {
+        //ask the question
+        if (check())          
+        {
+            //yes
+            return NodeState.Success;
+        }
+        //no
+        return NodeState.Failure;
+    }
+}
+
+//Action node
+public class ActionNode : BTNode
+{
+    //the thing to do
+    Func<NodeState> action;
+
+    public ActionNode(Func<NodeState> action)
+    {
+        this.action = action;
+    }
+
+    public override NodeState Tick()
+    {
+        //calling stored function and returning
+        return action();
     }
 }
