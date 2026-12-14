@@ -20,6 +20,19 @@ public class Survivor : MonoBehaviour
     PlayerMove playerMove;
     BTNode root;
 
+    //Vision
+    [Header("Senses")]
+    public Transform alien;
+    public float viewDistance = 12f;
+    public float viewAngle = 120f;
+
+
+    public float runSpeed = 6f;
+    public float fleeDistance = 8f;
+
+    public float fleeMemory = 3f;
+    float lastSawAlienTime = -100f;
+
     //Start
     void Start()
     {
@@ -27,7 +40,15 @@ public class Survivor : MonoBehaviour
         playerMove = GetComponent<PlayerMove>();
 
         //build the tree
-        root = new ActionNode(GoToKeycard);
+        root = new Selector(
+    new Sequence
+    (
+        new Condition(AlienIsThreat),
+        new ActionNode(Flee)
+    ),
+    new ActionNode(GoToKeycard)
+    );
+
     }
 
     //Update
@@ -93,5 +114,69 @@ public class Survivor : MonoBehaviour
         transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, 8f * Time.deltaTime);
         playerMove.noiseRadius = playerMove.walkNoise;
         return false;
+    }
+
+    bool CanSeeAlien()
+    {
+        Vector3 toPlayer = alien.position - transform.position;
+        toPlayer.y = 0;
+        float distance = toPlayer.magnitude;
+
+        float angletoPlayer = Vector3.Angle(transform.forward, toPlayer);
+        //Debug.Log("Angle : " + angletoPlayer);
+
+
+        if (distance > viewDistance)
+        {
+            return false;
+        }
+        if (angletoPlayer > viewAngle / 2f)
+        {
+            return false;
+        }
+        if (Physics.Linecast(transform.position, alien.position, out RaycastHit hit))
+        {
+            if (hit.transform != alien)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    NodeState Flee()
+    {
+        //player - alien
+        Vector3 away = (transform.position - alien.position).normalized;
+        away.y = 0;
+
+        //even further
+        Vector3 fleeTarget = transform.position + away * fleeDistance;
+
+        //if not walkable then try somewhere else
+        float tryDistance = fleeDistance;
+        while (!pathfinding.grid.NodeFromWorldPoint(fleeTarget).walkable && tryDistance > 1f)
+        {
+            tryDistance -= 1f;
+            fleeTarget = transform.position + away * tryDistance;
+        }
+
+        MoveTo(fleeTarget, runSpeed);
+        //loudness
+        playerMove.noiseRadius = playerMove.runNoise;
+
+        return NodeState.Running;
+    }
+
+    bool AlienIsThreat()
+    {
+        if (CanSeeAlien())
+        {
+            lastSawAlienTime = Time.time;
+        }
+
+        //memory
+        return Time.time - lastSawAlienTime < fleeMemory;
     }
 }
